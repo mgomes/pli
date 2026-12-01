@@ -1347,6 +1347,7 @@ function renderTV() {
       await selectShow(showId);
       renderTV();
       drawIcons();
+      window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
       if (state.selectedShowId && state.selectedSeasonId) {
         setRoute({ section: "tv", showId: state.selectedShowId, seasonId: state.selectedSeasonId }, "push");
       } else if (state.selectedShowId) {

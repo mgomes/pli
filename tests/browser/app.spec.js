@@ -156,7 +156,7 @@ test('shows open at the season where the viewer left off', async ({page,request}
   await expect(page.locator('[data-episode-id="s3-1-1"] .badge.next')).toBeVisible();
 });
 
-test('TV shows have a detail card', async ({page}) => {
+test('TV shows have a detail card and scroll to the top when picked', async ({page}) => {
   await page.goto('/tv/s1');
   const card = page.locator('.tv-show-card');
   await expect(card.locator('.tv-show-header')).toContainText('Severance');
@@ -173,6 +173,14 @@ test('TV shows have a detail card', async ({page}) => {
   await expect(episode.locator('.episode-media')).toBeHidden();
   await episode.locator('[data-episode-toggle]').click();
   await expect(episode.locator('.movie-detail-media-badge')).toHaveText(['4K','TRUEHD','7.1']);
+
+  await page.setViewportSize({width:1440,height:600});
+  const last = page.locator('[data-show-id]').last();
+  await last.scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
+  await last.click();
+  await expect(last).toHaveClass(/active/);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
 });
 
 test('settings, watched toggle and confirmed deletion work through the UI', async ({page,request}) => {

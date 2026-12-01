@@ -20,6 +20,7 @@ data="$home_dir/data"
 bin="$HOME/.local/bin/pli"
 logs="$HOME/Library/Logs/pli"
 plist="$HOME/Library/LaunchAgents/$label.plist"
+plist_previous="$home_dir/$label.plist.previous"
 domain="gui/$(id -u)"
 port="${addr##*:}"
 export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
@@ -85,18 +86,28 @@ cat > "$plist.new" <<EOF
 </plist>
 EOF
 
+# bootout returns before the job is gone, and bootstrapping too early fails
+# with an I/O error, so wait for the old job and retry.
 load() {
   launchctl bootout "$domain/$label" 2>/dev/null || true
+  for _ in $(seq 20); do
+    launchctl print "$domain/$label" >/dev/null 2>&1 || break
+    sleep 0.5
+  done
+  for _ in $(seq 5); do
+    launchctl bootstrap "$domain" "$plist" 2>/dev/null && return 0
+    sleep 1
+  done
   launchctl bootstrap "$domain" "$plist"
 }
 
 restart() {
-  rm -f "$plist.previous"
+  rm -f "$plist_previous"
   if [[ -f "$plist" ]] && cmp -s "$plist" "$plist.new" && launchctl print "$domain/$label" >/dev/null 2>&1; then
     rm -f "$plist.new"
     launchctl kickstart -k "$domain/$label"
   else
-    [[ -f "$plist" ]] && cp -p "$plist" "$plist.previous"
+    [[ -f "$plist" ]] && cp -p "$plist" "$plist_previous"
     mv -f "$plist.new" "$plist"
     load
   fi
@@ -119,8 +130,8 @@ healthy() {
 }
 
 log "Restarting $label on $addr"
-restart
-if healthy; then
+if restart && healthy; then
+  rm -f "$plist_previous"
   log "pli $(git -C "$src" rev-parse --short HEAD) is healthy at http://$(hostname -s):$port"
   exit 0
 fi
@@ -129,11 +140,11 @@ echo "New build failed its health check; see $logs/pli.log" >&2
 if [[ -x "$bin.previous" ]]; then
   log "Rolling back to the previous install"
   mv -f "$bin.previous" "$bin"
-  if [[ -f "$plist.previous" ]]; then
-    mv -f "$plist.previous" "$plist"
-    load
+  if [[ -f "$plist_previous" ]]; then
+    mv -f "$plist_previous" "$plist"
+    load || true
   else
-    launchctl kickstart -k "$domain/$label"
+    launchctl kickstart -k "$domain/$label" || true
   fi
   addr="$(plutil -extract EnvironmentVariables.PLI_ADDR raw "$plist")"
   port="${addr##*:}"

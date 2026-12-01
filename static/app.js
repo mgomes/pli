@@ -55,6 +55,7 @@ const sectionMeta = {
 };
 
 window.addEventListener("DOMContentLoaded", async () => {
+  drawIcons();
   wireSectionNav();
   wireSearch();
   try { await loadConfig(); } catch (error) { notify(error.message); }
@@ -171,6 +172,7 @@ async function navigateToRoute(route, options = {}) {
     document.getElementById('content').innerHTML = '<div class="empty-state"><h2>Your cinema is waiting.</h2><p>' + escapeHtml(error.message) + '</p><div><button class="btn btn-primary" id="connect-plex">Open settings</button><button class="btn btn-secondary" id="retry-library">Try again</button></div></div>';
     document.getElementById('connect-plex').onclick = () => navigateToRoute({section:'settings'});
     document.getElementById('retry-library').onclick = () => navigateToRoute(route, {historyMode:'none'});
+    drawIcons();
   }
 }
 

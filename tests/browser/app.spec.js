@@ -262,6 +262,8 @@ test('offline and empty libraries remain usable', async ({page,request}) => {
   await request.get(`${fixture}/_fixture/mode?value=offline`);
   await page.goto('/');
   await expect(page.getByRole('button',{name:'Open settings'})).toBeVisible();
+  await expect(page.locator('.settings-nav svg')).toHaveCount(1);
+  await expect(page.locator('.topbar [data-lucide]')).toHaveCount(0);
   await page.getByRole('button',{name:'Open settings'}).click();
   await expect(page.locator('#plex-url')).toBeVisible();
   await request.get(`${fixture}/_fixture/mode?value=empty`);

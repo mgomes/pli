@@ -672,9 +672,81 @@ fn timestamp(seconds: i64) -> String {
         .unwrap_or_default()
 }
 
+/// Finds where a viewer is in a show: the first unwatched episode after the
+/// furthest one watched or started, skipping gaps left earlier. When everything
+/// after that point is watched, returns the furthest watched episode instead.
+/// Specials are ignored unless the show has nothing else.
+pub fn resume_point(leaves: &[Node]) -> Option<&Node> {
+    let mut episodes: Vec<&Node> = leaves.iter().filter(|n| n.season_number > 0).collect();
+    if episodes.is_empty() {
+        episodes = leaves.iter().collect();
+    }
+    let Some(furthest) = episodes
+        .iter()
+        .rposition(|n| n.view_count > 0 || n.view_offset > 0)
+    else {
+        return episodes.first().copied();
+    };
+    let current = episodes[furthest];
+    if current.view_count == 0 {
+        return Some(current);
+    }
+    episodes[furthest + 1..]
+        .iter()
+        .find(|n| n.view_count == 0)
+        .copied()
+        .or(Some(current))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn leaf(id: &str, season: i64, index: i64, views: i64, offset: i64) -> Node {
+        Node {
+            id: id.into(),
+            season_id: format!("s{season}"),
+            season_number: season,
+            index,
+            view_count: views,
+            view_offset: offset,
+            ..Node::default()
+        }
+    }
+
+    #[test]
+    fn resume_point_skips_earlier_gaps() {
+        let leaves = [
+            leaf("special", 0, 1, 0, 0),
+            leaf("1x1", 1, 1, 1, 0),
+            leaf("1x2", 1, 2, 0, 0),
+            leaf("2x1", 2, 1, 1, 0),
+            leaf("2x2", 2, 2, 0, 0),
+            leaf("3x1", 3, 1, 0, 0),
+        ];
+        assert_eq!(resume_point(&leaves).unwrap().id, "2x2");
+    }
+
+    #[test]
+    fn resume_point_prefers_an_in_progress_episode() {
+        let leaves = [
+            leaf("1x1", 1, 1, 1, 0),
+            leaf("1x2", 1, 2, 0, 500),
+            leaf("1x3", 1, 3, 0, 0),
+        ];
+        assert_eq!(resume_point(&leaves).unwrap().id, "1x2");
+    }
+
+    #[test]
+    fn resume_point_handles_unstarted_and_finished_shows() {
+        let unstarted = [leaf("special", 0, 1, 0, 0), leaf("1x1", 1, 1, 0, 0)];
+        assert_eq!(resume_point(&unstarted).unwrap().id, "1x1");
+        let finished = [leaf("1x1", 1, 1, 0, 0), leaf("2x1", 2, 1, 1, 0)];
+        assert_eq!(resume_point(&finished).unwrap().id, "2x1");
+        let specials = [leaf("special", 0, 1, 1, 0), leaf("special2", 0, 2, 0, 0)];
+        assert_eq!(resume_point(&specials).unwrap().id, "special2");
+        assert!(resume_point(&[]).is_none());
+    }
 
     #[test]
     fn cache_keys_preserve_existing_names_and_connection_isolation() -> Result<()> {

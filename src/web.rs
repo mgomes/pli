@@ -303,11 +303,16 @@ async fn seasons(cx: &Cx) -> Result<Response> {
             && let Some(node) = metadata.directories.first().or(metadata.videos.first()) {
             show = node.show();
         }
-        if let Ok(leaves) = plex.episodes(id, true).await
-            && let Some(next) = leaves.iter().find(|e| e.view_count == 0) {
-            show["next_up"] = json!(format!("S{:02}E{:02} · {}", next.season_number, next.index, next.title));
+        let mut resume_season_id = "";
+        let leaves = plex.episodes(id, true).await.unwrap_or_default();
+        if let Some(point) = plex::resume_point(&leaves) {
+            resume_season_id = point.season_id.as_str();
+            if point.view_count == 0 {
+                show["next_up"] = json!(format!("S{:02}E{:02} · {}", point.season_number, point.index, point.title));
+            }
         }
-        Ok(json!({"show": show, "seasons": seasons.iter().map(|n| n.season()).collect::<Vec<_>>()}))
+        Ok(json!({"show": show, "resume_season_id": resume_season_id,
+            "seasons": seasons.iter().map(|n| n.season()).collect::<Vec<_>>()}))
     }.await)
 }
 
@@ -329,8 +334,8 @@ async fn episodes(cx: &Cx, Form(query): Form<EpisodeQuery>) -> Result<Response> 
         let plex = app(cx).plex().await?;
         let nodes = plex.episodes(id, false).await?;
         let show_id = if query.show_id.is_empty() { nodes.first().map(|n| n.show_id.as_str()).unwrap_or("") } else { &query.show_id };
-        let next = if show_id.is_empty() { None } else { plex.episodes(show_id, true).await.ok().and_then(|nodes| nodes.into_iter().find(|n| n.view_count == 0)) };
-        let next_id = next.as_ref().map(|n| n.rating_key()).unwrap_or("");
+        let leaves = if show_id.is_empty() { Vec::new() } else { plex.episodes(show_id, true).await.unwrap_or_default() };
+        let next_id = plex::resume_point(&leaves).filter(|n| n.view_count == 0).map(|n| n.rating_key()).unwrap_or("");
         let number = nodes.first().map(|n| n.season_number).unwrap_or_default();
         Ok(json!({"season": {"id": id, "show_id": show_id, "season_number": number, "title": format!("Season {number}")},
             "episodes": nodes.iter().map(|n| n.episode(next_id)).collect::<Vec<_>>()}))

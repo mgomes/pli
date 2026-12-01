@@ -38,6 +38,12 @@ The Rust app opens the existing Go app's SQLite database. It keeps saved setting
 
 Images are cached under `cache/images-rust` next to the database. Each cache key includes the Plex server, token, and artwork path. Expired images are fetched again on request. Startup and hourly cleanup during cache writes remove expired files. Browser responses use `no-store` so changing servers or signing in again cannot reuse another connection's artwork.
 
+## Run as a service
+
+`just deploy` installs pli as a LaunchAgent on a macOS host over SSH (default `darwin`). Run it again to update. It builds the latest `main` from a checkout in `~/.local/share/pli/src`, keeps the previous binary, and rolls back if the new one fails its health check. Pass a branch or commit to deploy something else, such as `just deploy darwin my-branch`.
+
+The service listens on `0.0.0.0:1337`, stores data in `~/.local/share/pli/data`, and logs to `~/Library/Logs/pli/pli.log`. The host needs Rust and git. Pass an address as the third argument to change it, such as `just deploy darwin main 0.0.0.0:9000`.
+
 ## Development
 
 ```sh

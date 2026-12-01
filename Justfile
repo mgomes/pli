@@ -40,3 +40,7 @@ test-ui:
 preview:
     cargo build --locked
     npm run preview
+
+# Build and (re)start pli as a LaunchAgent on a macOS host over SSH.
+deploy host="darwin" ref="main" addr="0.0.0.0:1337":
+    ssh {{host}} PLI_ADDR={{addr}} bash -s -- {{ref}} < scripts/deploy.sh

@@ -156,6 +156,39 @@ test('settings, watched toggle and confirmed deletion work through the UI', asyn
   expect(calls.filter(c=>c.method==='DELETE' && c.path==='/library/metadata/m7')).toHaveLength(1);
 });
 
+test('seasons and series toggle watched state for all their episodes', async ({page,request}) => {
+  await page.goto('/tv/s2/season/s2-1');
+  await expect(page.locator('.tv-show-header')).toContainText('The Bear');
+  const show = page.locator('[data-show-id="s2"]');
+  const seasonTab = page.locator('[data-season-id="s2-1"]');
+  await expect(show).toContainText(/\b20\/20 episodes/);
+
+  await page.getByRole('button',{name:'More options',exact:true}).click();
+  await page.getByRole('button',{name:'Mark Series Unwatched'}).click();
+  await expect(show).toContainText(/\b0\/20 episodes/);
+  await expect(seasonTab).toContainText(/\b0\/10/);
+  await expect(page.locator('.episode-still .badge.watched')).toHaveCount(0);
+  await expect(page.locator('.episode-still .progress-bar')).toHaveCount(0);
+  const calls = await (await request.get(`${fixture}/_fixture/requests`)).json();
+  expect(calls.filter(c=>c.path==='/:/unscrobble').map(c=>c.query.key)).toEqual(['s2']);
+  expect(calls.filter(c=>c.path==='/:/progress').map(c=>c.query.key).sort()).toEqual(['/library/metadata/s2-1-5','/library/metadata/s2-2-5']);
+
+  await page.getByRole('button',{name:'Mark Season Watched'}).click();
+  await expect(seasonTab).toContainText(/\b10\/10/);
+  await expect(show).toContainText(/\b10\/20 episodes/);
+  await expect(page.locator('.episode-still .badge.watched')).toHaveCount(10);
+  await expect(page).toHaveURL(/\/tv\/s2\/season\/s2-1$/);
+
+  await page.getByRole('button',{name:'Mark Season Unwatched'}).click();
+  await expect(seasonTab).toContainText(/\b0\/10/);
+  await expect(page.getByRole('button',{name:'Mark Season Watched'})).toBeVisible();
+
+  await page.getByRole('button',{name:'More options',exact:true}).click();
+  await page.getByRole('button',{name:'Mark Series Watched'}).click();
+  await expect(show).toContainText(/\b20\/20 episodes/);
+  await expect(page.locator('[data-season-id="s2-2"]')).toContainText(/\b10\/10/);
+});
+
 test('episode indexing survives navigation while a show request is pending', async ({page}) => {
   let release;
   const pending = new Promise(resolve => { release = resolve; });

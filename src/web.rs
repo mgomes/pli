@@ -538,6 +538,9 @@ async fn timeline(cx: &Cx, Json(input): Json<TimelineInput>) -> Result<Response>
 struct WatchedInput {
     rating_key: String,
     watched: bool,
+    /// Applies the change to every episode of the show or season `rating_key` names.
+    #[serde(default)]
+    all_episodes: bool,
 }
 
 #[route(POST "/api/watched")]
@@ -546,11 +549,12 @@ async fn watched(cx: &Cx, Json(input): Json<WatchedInput>) -> Result<Response> {
         return bad("Invalid rating key");
     }
     api(async {
-        app(cx)
-            .plex()
-            .await?
-            .watched(&input.rating_key, input.watched)
-            .await?;
+        let plex = app(cx).plex().await?;
+        if input.all_episodes {
+            plex.watched_all(&input.rating_key, input.watched).await?;
+        } else {
+            plex.watched(&input.rating_key, input.watched).await?;
+        }
         app(cx).store.invalidate().await?;
         Ok(ok())
     }

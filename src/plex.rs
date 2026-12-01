@@ -482,6 +482,28 @@ impl Plex {
 
     /// Sets watched status and clears the resume offset when marking unwatched.
     pub async fn watched(&self, id: &str, watched: bool) -> Result<()> {
+        self.scrobble(id, watched).await?;
+        if !watched {
+            self.reset_progress(id).await?;
+        }
+        Ok(())
+    }
+
+    /// Sets watched status for every episode of a show or season, clearing
+    /// resume offsets on in-progress episodes when marking unwatched.
+    pub async fn watched_all(&self, id: &str, watched: bool) -> Result<()> {
+        self.scrobble(id, watched).await?;
+        if !watched {
+            for episode in self.episodes(id, true).await? {
+                if episode.view_offset > 0 {
+                    self.reset_progress(episode.rating_key()).await?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    async fn scrobble(&self, id: &str, watched: bool) -> Result<()> {
         validate_id(id)?;
         let action = if watched { "scrobble" } else { "unscrobble" };
         self.command(
@@ -491,20 +513,21 @@ impl Plex {
                 ("identifier", "com.plexapp.plugins.library".into()),
             ],
         )
-        .await?;
-        if !watched {
-            self.command(
-                "/:/progress",
-                &[
-                    ("key", format!("/library/metadata/{id}")),
-                    ("identifier", "com.plexapp.plugins.library".into()),
-                    ("time", "0".into()),
-                    ("state", "stopped".into()),
-                ],
-            )
-            .await?;
-        }
-        Ok(())
+        .await
+    }
+
+    async fn reset_progress(&self, id: &str) -> Result<()> {
+        validate_id(id)?;
+        self.command(
+            "/:/progress",
+            &[
+                ("key", format!("/library/metadata/{id}")),
+                ("identifier", "com.plexapp.plugins.library".into()),
+                ("time", "0".into()),
+                ("state", "stopped".into()),
+            ],
+        )
+        .await
     }
 
     /// Creates a short-lived sign-in PIN with Plex's official authentication service.

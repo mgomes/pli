@@ -711,4 +711,15 @@ mod tests {
         assert_eq!(markers[1]["final"], true);
         Ok(())
     }
+
+    #[test]
+    fn xml_interleaved_videos_and_directories() -> Result<()> {
+        let c: Container = quick_xml::de::from_str(
+            r#"<MediaContainer><Video ratingKey="1" type="movie"><Genre tag="Drama"/><Director tag="A"/><Genre tag="Crime"/></Video><Directory ratingKey="2" type="season"/><Video ratingKey="3" type="episode"/></MediaContainer>"#,
+        )?;
+        assert_eq!(c.videos.len(), 2);
+        assert_eq!(c.directories.len(), 1);
+        assert_eq!(c.videos[0].genres.len(), 2);
+        Ok(())
+    }
 }

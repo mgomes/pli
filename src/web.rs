@@ -299,12 +299,12 @@ async fn seasons(cx: &Cx) -> Result<Response> {
         seasons.retain(|n| n.kind == "season");
         seasons.sort_by_key(|n| n.index);
         let mut show = json!({"id": id, "title": "TV Show", "summary": "", "next_up": "", "cover_url": "", "art_url": ""});
+        let leaves = plex.episodes(id, true).await.unwrap_or_default();
         if let Ok(metadata) = plex.xml(&format!("/library/metadata/{id}")).await
             && let Some(node) = metadata.directories.first().or(metadata.videos.first()) {
-            show = node.show();
+            show = node.show_detail(&leaves);
         }
         let mut resume_season_id = "";
-        let leaves = plex.episodes(id, true).await.unwrap_or_default();
         if let Some(point) = plex::resume_point(&leaves) {
             resume_season_id = point.season_id.as_str();
             if point.view_count == 0 {

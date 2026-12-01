@@ -193,10 +193,19 @@ svg { vertical-align: middle; flex-shrink: 0; }
 .show-item-chevron { color: var(--dim); }
 .show-item-chevron svg { width: 13px; }
 .tv-right { min-width: 0; position: relative; }
-.tv-right-backdrop { position: absolute; inset: 0 0 auto; height: 250px; background: linear-gradient(0deg,var(--bg),#0b0a09cc),var(--bg-art); background-size: cover; z-index: -1; opacity: .5; }
+.tv-right-backdrop { position: absolute; inset: 0 0 auto; height: 420px; background: linear-gradient(0deg,var(--bg),#0b0a09cc),var(--bg-art); background-size: cover; z-index: -1; opacity: .5; }
 .tv-show-header { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
 .tv-show-header .section-label { font-size: 58px; }
-.tv-show-summary { max-width: 620px; color: var(--muted); line-height: 1.7; margin: 18px 0 22px; }
+.tv-show-card { display: grid; grid-template-columns: 160px minmax(0,1fr); gap: 36px; align-items: start; }
+.tv-show-poster { position: relative; aspect-ratio: 2/3; border-radius: 6px; overflow: hidden; background: #1d1a16; box-shadow: 0 30px 50px -24px #000c, 0 0 0 1px #ffffff12; }
+.tv-show-poster .poster-type { font-size: 30px; }
+.tv-show-tagline { margin: 10px 0 16px; font: 21px/1.3 var(--serif); color: #c9c1b5; }
+.tv-show-card .movie-detail-ratings { gap: 28px; margin: 20px 0 14px; }
+.tv-show-card .movie-detail-rating-value { font-size: 34px; }
+.tv-show-summary { max-width: 680px; color: var(--muted); line-height: 1.7; margin: 16px 0; }
+.tv-show-card .movie-detail-credits { margin: 14px 0; }
+.episode-media { display: none; margin: 10px 0 0; }
+.expanded .episode-media { display: flex; }
 .season-tabs { display: flex; flex-wrap: wrap; gap: 25px; border-bottom: 1px solid var(--line); margin: 28px 0; }
 .season-tab { padding: 0 0 13px; color: var(--dim); border-bottom: 2px solid transparent; font: 12px var(--mono); }
 .season-tab.active { color: var(--fg); border-color: var(--amber); }
@@ -301,6 +310,7 @@ svg { vertical-align: middle; flex-shrink: 0; }
   .tv-layout .show-item-meta { display: none; }
   .tv-layout .show-item.active { border-left: 0; border-bottom: 2px solid var(--amber); }
   .tv-show-header .section-label { font-size: 52px; }
+  .tv-show-card { grid-template-columns: 120px minmax(0,1fr); gap: 24px; }
   .movie-detail-layout { margin-top: 60px; grid-template-columns: 180px minmax(0,1fr); gap: 28px; align-items: start; }
   .movie-detail-title { font-size: 58px; }
   .movie-detail-cover .poster-type { font-size: 35px; }
@@ -357,6 +367,9 @@ svg { vertical-align: middle; flex-shrink: 0; }
   .episode-summary { font-size: 12px; }
   .episode-item .mono { display: none; }
   .overflow-menu-trigger { width: 24px; height: 24px; padding: 2px; }
+  .tv-show-card { grid-template-columns: 1fr; gap: 18px; }
+  .tv-show-poster { width: 120px; }
+  .tv-show-header .section-label { font-size: 44px; }
   .season-watched-toggle { padding: 5px 10px; letter-spacing: .04em; }
   .search-section-title { font-size: 32px; }
   .episode-search-actions .badge { display: none; }

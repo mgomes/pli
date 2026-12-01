@@ -55,6 +55,8 @@ pub(crate) struct Node {
     pub total: i64,
     #[serde(rename = "@viewedLeafCount")]
     pub watched: i64,
+    #[serde(rename = "@childCount")]
+    pub child_count: i64,
     #[serde(rename = "@thumb")]
     pub thumb: String,
     #[serde(rename = "@parentThumb")]
@@ -188,6 +190,52 @@ impl Node {
     }
 
     /// Converts season metadata into its episode counts and ordering.
+    /// Converts show metadata for the detail card, summarizing the media of its episodes.
+    pub fn show_detail(&self, leaves: &[Node]) -> Value {
+        let mut value = self.show();
+        let mut resolutions: Vec<(&str, usize)> = Vec::new();
+        let mut audio: Vec<((&str, i64), usize)> = Vec::new();
+        for media in leaves.iter().filter_map(|n| n.media.first()) {
+            tally(&mut resolutions, media.resolution.as_str());
+            tally(
+                &mut audio,
+                (media.audio_codec.as_str(), media.audio_channels),
+            );
+        }
+        resolutions.retain(|(r, _)| !r.is_empty());
+        resolutions.sort_by_key(|(_, count)| std::cmp::Reverse(*count));
+        audio.sort_by_key(|(_, count)| std::cmp::Reverse(*count));
+        let ((audio_codec, audio_channels), _) = audio.first().copied().unwrap_or_default();
+        value
+            .as_object_mut()
+            .expect("show JSON is an object")
+            .extend([
+                ("year".into(), json!(self.year)),
+                ("studio".into(), json!(self.studio)),
+                ("content_rating".into(), json!(self.content_rating)),
+                ("tagline".into(), json!(self.tagline)),
+                ("rating".into(), json!(self.rating)),
+                ("audience_rating".into(), json!(self.audience_rating)),
+                ("genres".into(), json!(tags(&self.genres, usize::MAX))),
+                ("actors".into(), json!(tags(&self.actors, 10))),
+                ("season_count".into(), json!(self.child_count)),
+                ("episode_duration".into(), json!(self.duration)),
+                (
+                    "video_resolutions".into(),
+                    json!(
+                        resolutions
+                            .iter()
+                            .take(3)
+                            .map(|(r, _)| r)
+                            .collect::<Vec<_>>()
+                    ),
+                ),
+                ("audio_codec".into(), json!(audio_codec)),
+                ("audio_channels".into(), json!(audio_channels)),
+            ]);
+        value
+    }
+
     pub fn season(&self) -> Value {
         json!({"id": self.rating_key(), "season_number": self.index, "title": self.title,
             "watched_count": self.watched, "total_episodes": self.total})
@@ -195,11 +243,13 @@ impl Node {
 
     /// Converts episode metadata and marks the next unwatched episode.
     pub fn episode(&self, next_id: &str) -> Value {
+        let media = self.media.first().cloned().unwrap_or_default();
         json!({"id": self.rating_key(), "season_number": self.season_number, "episode_number": self.index,
             "title": self.title, "summary": self.summary, "watched": self.view_count > 0,
             "view_offset": self.view_offset, "duration": self.duration,
             "is_next_up": !next_id.is_empty() && self.rating_key() == next_id, "added_at": timestamp(self.added_at),
-            "cover_url": image_url(&self.thumb)})
+            "cover_url": image_url(&self.thumb), "video_resolution": media.resolution,
+            "audio_codec": media.audio_codec, "audio_channels": media.audio_channels})
     }
 
     /// Converts recent additions, retaining artwork and metadata for the Cinema hero.
@@ -646,6 +696,13 @@ fn image_url(path: &str) -> String {
     format!("/api/plex/image?{query}")
 }
 
+fn tally<T: PartialEq>(counts: &mut Vec<(T, usize)>, value: T) {
+    match counts.iter_mut().find(|(seen, _)| *seen == value) {
+        Some((_, count)) => *count += 1,
+        None => counts.push((value, 1)),
+    }
+}
+
 fn first<'a>(values: &[&'a str]) -> &'a str {
     values
         .iter()
@@ -712,6 +769,29 @@ mod tests {
             view_offset: offset,
             ..Node::default()
         }
+    }
+
+    #[test]
+    fn show_detail_summarizes_episode_media() -> Result<()> {
+        let c: Container = quick_xml::de::from_str(
+            r#"<MediaContainer>
+                <Video ratingKey="1"><Media videoResolution="1080" audioCodec="ac3" audioChannels="6"/></Video>
+                <Video ratingKey="2"><Media videoResolution="1080" audioCodec="ac3" audioChannels="6"/></Video>
+                <Video ratingKey="3"><Media videoResolution="720" audioCodec="aac" audioChannels="2"/></Video>
+                <Video ratingKey="4"/>
+            </MediaContainer>"#,
+        )?;
+        let show: Container = quick_xml::de::from_str(
+            r#"<MediaContainer><Directory ratingKey="9" type="show" title="Show" year="2008" childCount="5"><Genre tag="Drama"/><Role tag="Anna"/><Genre tag="Crime"/></Directory></MediaContainer>"#,
+        )?;
+        let detail = show.directories[0].show_detail(&c.videos);
+        assert_eq!(detail["video_resolutions"], json!(["1080", "720"]));
+        assert_eq!(detail["audio_codec"], "ac3");
+        assert_eq!(detail["audio_channels"], 6);
+        assert_eq!(detail["season_count"], 5);
+        assert_eq!(detail["genres"], json!(["Drama", "Crime"]));
+        assert_eq!(detail["actors"], json!(["Anna"]));
+        Ok(())
     }
 
     #[test]

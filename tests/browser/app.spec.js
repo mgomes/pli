@@ -156,6 +156,25 @@ test('shows open at the season where the viewer left off', async ({page,request}
   await expect(page.locator('[data-episode-id="s3-1-1"] .badge.next')).toBeVisible();
 });
 
+test('TV shows have a detail card', async ({page}) => {
+  await page.goto('/tv/s1');
+  const card = page.locator('.tv-show-card');
+  await expect(card.locator('.tv-show-header')).toContainText('Severance');
+  await expect(card.locator('.tv-show-tagline')).toHaveText('Fixture tagline');
+  await expect(card.locator('.movie-detail-meta-line')).toContainText('2022');
+  await expect(card.locator('.movie-detail-meta-line')).toContainText('2 Seasons');
+  await expect(card.locator('.movie-detail-meta-line')).toContainText('Apple TV+');
+  await expect(card.locator('.movie-detail-rating-value')).toHaveText(['9.1','8.7']);
+  await expect(card.locator('.movie-detail-genre')).toHaveText(['Drama','Thriller']);
+  await expect(card.locator('.credit-value')).toHaveText('Adam Scott, Britt Lower');
+  await expect(card.locator('.movie-detail-media-badge')).toHaveText(['4K','TRUEHD','7.1']);
+
+  const episode = page.locator('[data-episode-id="s1-2-3"]');
+  await expect(episode.locator('.episode-media')).toBeHidden();
+  await episode.locator('[data-episode-toggle]').click();
+  await expect(episode.locator('.movie-detail-media-badge')).toHaveText(['4K','TRUEHD','7.1']);
+});
+
 test('settings, watched toggle and confirmed deletion work through the UI', async ({page,request}) => {
   await page.goto('/settings');
   await page.locator('#plex-token').fill('fixture-token');

@@ -36,7 +36,9 @@ const video = (node, isEpisode = false) => {
 const isDone = node => watched.get(node.id) ?? (node.status === 'watched');
 const viewedCount = (episodes, fallback) => episodes.some(e => watched.has(e.id)) ? episodes.filter(isDone).length : fallback;
 const seasonEpisodes = (show, season) => allEpisodes(show).filter(e => e.season === season);
-const showXml = s => `<Directory${attrs({ratingKey:s.id,type:'show',title:s.title,summary:s.logline,leafCount:20,viewedLeafCount:viewedCount(allEpisodes(s),Math.min(20,s.watched))})}/>`;
+const showXml = s => `<Directory${attrs({ratingKey:s.id,type:'show',title:s.title,summary:s.logline,leafCount:20,viewedLeafCount:viewedCount(allEpisodes(s),Math.min(20,s.watched)),
+  year:parseInt(s.years),studio:s.network,contentRating:'TV-MA',tagline:'Fixture tagline',rating:'9.1',audienceRating:'8.7',childCount:2,duration:3000000})}>
+  <Genre tag="Drama"/><Role tag="Adam Scott"/><Genre tag="Thriller"/><Role tag="Britt Lower"/></Directory>`;
 const containerEpisodes = id => {
   const show = sampleShows.find(s => s.id === id);
   if (show) return allEpisodes(show);

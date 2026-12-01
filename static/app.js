@@ -23,6 +23,7 @@ const state = {
   selectedShowTitle: "",
   selectedShowSummary: "",
   selectedShowArtUrl: "",
+  selectedShow: null,
   seasons: [],
   selectedSeasonId: null,
   episodes: [],
@@ -306,6 +307,7 @@ async function loadTVShows(showId = state.selectedShowId, seasonId = null) {
     state.selectedShowTitle = "";
     state.selectedShowSummary = "";
     state.selectedShowArtUrl = "";
+    state.selectedShow = null;
     return;
   }
 
@@ -320,6 +322,7 @@ async function selectShow(showId, seasonId = null) {
   state.selectedShowTitle = response.show?.title ?? "";
   state.selectedShowSummary = response.show?.summary ?? "";
   state.selectedShowArtUrl = response.show?.art_url ?? "";
+  state.selectedShow = response.show ?? null;
   state.seasons = response.seasons ?? [];
 
   if (!state.seasons.length) {
@@ -1029,6 +1032,44 @@ function formatDuration(ms) {
   return `${m}m`;
 }
 
+function mediaBadges(resolutions, audioCodec, audioChannels, extraClass = "") {
+  const badges = (resolutions ?? []).filter(Boolean).map(formatResolution);
+  if (audioCodec) badges.push(({ dca: "DTS", "dca-ma": "DTS-HD MA" })[audioCodec.toLowerCase()] ?? audioCodec.toUpperCase());
+  const channels = formatAudioChannels(audioChannels);
+  if (channels) badges.push(channels);
+  if (!badges.length) return "";
+  return `<div class="movie-detail-media-info ${extraClass}">${badges.map((b) => `<span class="movie-detail-media-badge">${escapeHtml(b)}</span>`).join("")}</div>`;
+}
+
+function formatResolution(resolution) {
+  const value = String(resolution).toUpperCase();
+  return /^\d+$/.test(value) ? `${value}P` : value;
+}
+
+function renderShowDetails(show) {
+  if (!show) return "";
+  const meta = [];
+  if (show.year) meta.push(String(show.year));
+  if (show.content_rating) meta.push(escapeHtml(show.content_rating));
+  if (show.season_count) meta.push(`${show.season_count} ${show.season_count === 1 ? "Season" : "Seasons"}`);
+  if (show.episode_duration) meta.push(`${Math.round(show.episode_duration / 60000)} min episodes`);
+  if (show.studio) meta.push(escapeHtml(show.studio));
+  const ratings = [["Critic", show.rating], ["Audience", show.audience_rating]]
+    .filter(([, value]) => value)
+    .map(([label, value]) => `<div class="movie-detail-rating"><span class="movie-detail-rating-value">${escapeHtml(value)}</span><span class="movie-detail-rating-label">${label}</span></div>`)
+    .join("");
+  const genres = (show.genres ?? []).map((g) => `<span class="movie-detail-genre">${escapeHtml(g)}</span>`).join("");
+  return `
+    ${show.tagline ? `<p class="tv-show-tagline">${escapeHtml(show.tagline)}</p>` : ""}
+    ${meta.length ? `<div class="movie-detail-meta-line">${meta.join(' <span class="sep">&middot;</span> ')}</div>` : ""}
+    ${ratings ? `<div class="movie-detail-ratings">${ratings}</div>` : ""}
+    ${genres ? `<div class="movie-detail-genres">${genres}</div>` : ""}
+    ${show.summary ? `<p class="tv-show-summary">${escapeHtml(show.summary)}</p>` : ""}
+    ${show.actors?.length ? `<div class="movie-detail-credits"><div><span class="credit-label">Cast </span><span class="credit-value">${show.actors.map(escapeHtml).join(", ")}</span></div></div>` : ""}
+    ${mediaBadges(show.video_resolutions, show.audio_codec, show.audio_channels)}
+  `;
+}
+
 function formatAudioChannels(n) {
   if (!n || n <= 0) return "";
   if (n === 1) return "Mono";
@@ -1080,15 +1121,7 @@ function renderMovieDetail(movie) {
     creditsHtml = `<div class="movie-detail-credits">${creditLines.join("")}</div>`;
   }
 
-  let mediaBadgesHtml = "";
-  const badges = [];
-  if (movie.video_resolution) badges.push(movie.video_resolution.toUpperCase());
-  if (movie.audio_codec) badges.push(movie.audio_codec.toUpperCase());
-  const channels = formatAudioChannels(movie.audio_channels);
-  if (channels) badges.push(channels);
-  if (badges.length) {
-    mediaBadgesHtml = `<div class="movie-detail-media-info">${badges.map((b) => `<span class="movie-detail-media-badge">${escapeHtml(b)}</span>`).join("")}</div>`;
-  }
+  const mediaBadgesHtml = mediaBadges([movie.video_resolution], movie.audio_codec, movie.audio_channels);
 
   const isWatchedOrProgress = movie.watched || movie.view_offset;
   content.innerHTML = `
@@ -1218,7 +1251,9 @@ function renderTV() {
 
       <section class="tv-right"${state.selectedShowArtUrl ? ` style="--bg-art: url(${escapeHtml(state.selectedShowArtUrl)})"` : ""}>
         <div class="tv-right-backdrop"></div>
-        <div>
+        <div class="tv-show-card">
+          ${state.selectedShow ? `<div class="tv-show-poster">${renderCover(state.selectedShow.cover_url, state.selectedShowTitle)}</div>` : ""}
+          <div class="tv-show-body">
           <div class="tv-show-header">
             <div class="section-label">${escapeHtml(state.selectedShowTitle || "Seasons")}</div>
             <div class="overflow-menu">
@@ -1238,7 +1273,10 @@ function renderTV() {
               </div>
             </div>
           </div>
-          ${state.selectedShowSummary ? `<p class="tv-show-summary">${escapeHtml(state.selectedShowSummary)}</p>` : ""}
+          ${renderShowDetails(state.selectedShow)}
+          </div>
+        </div>
+        <div>
           <div class="season-tabs">
             ${state.seasons
               .map(
@@ -1289,6 +1327,7 @@ function renderTV() {
                   </div>
                 </div>
                 ${episode.summary ? `<div class="episode-summary">${escapeHtml(episode.summary)}</div>` : ""}
+                ${mediaBadges([episode.video_resolution], episode.audio_codec, episode.audio_channels, "episode-media")}
               </div>
             `,
               )

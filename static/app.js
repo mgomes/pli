@@ -216,19 +216,7 @@ async function navigateToRouteImpl(route, options = {}) {
   }
 
   if (section === "tv") {
-    await loadTVShows();
-    if (state.shows.length) {
-      if (route.showId && state.shows.some((show) => show.id === route.showId) && route.showId !== state.selectedShowId) {
-        await selectShow(route.showId);
-      }
-      if (
-        route.seasonId &&
-        state.seasons.some((season) => season.id === route.seasonId) &&
-        route.seasonId !== state.selectedSeasonId
-      ) {
-        await selectSeason(route.seasonId, false);
-      }
-    }
+    await loadTVShows(route.showId, route.seasonId);
     renderTV();
     if (historyMode !== "none") {
       if (state.selectedShowId && state.selectedSeasonId) {
@@ -304,7 +292,7 @@ async function loadMovies() {
   if (state.section === "movies") document.getElementById("library-count").textContent = `${state.movies.length} FILMS`;
 }
 
-async function loadTVShows() {
+async function loadTVShows(showId = state.selectedShowId, seasonId = null) {
   const response = await fetchJSON("/api/tv/shows");
   state.shows = response.shows ?? [];
   if (state.section === "tv") document.getElementById("library-count").textContent = `${state.shows.length} SERIES`;
@@ -321,14 +309,12 @@ async function loadTVShows() {
     return;
   }
 
-  if (!state.selectedShowId || !state.shows.some((show) => show.id === state.selectedShowId)) {
-    state.selectedShowId = state.shows[0].id;
-  }
-
-  await selectShow(state.selectedShowId);
+  const selectedShow = state.shows.find((show) => show.id === showId) ?? state.shows[0];
+  await selectShow(selectedShow.id, seasonId);
 }
 
-async function selectShow(showId) {
+// Opens a show at the requested season, or wherever the viewer left off.
+async function selectShow(showId, seasonId = null) {
   state.selectedShowId = showId;
   const response = await fetchJSON(`/api/tv/shows/${encodeURIComponent(showId)}/seasons`);
   state.selectedShowTitle = response.show?.title ?? "";
@@ -343,9 +329,8 @@ async function selectShow(showId) {
     return;
   }
 
-  if (!state.selectedSeasonId || !state.seasons.some((season) => season.id === state.selectedSeasonId)) {
-    state.selectedSeasonId = state.seasons[0].id;
-  }
+  const seasonById = (id) => state.seasons.find((season) => season.id === id);
+  state.selectedSeasonId = (seasonById(seasonId) ?? seasonById(response.resume_season_id) ?? state.seasons[0]).id;
 
   await selectSeason(state.selectedSeasonId, false);
 }

@@ -130,6 +130,32 @@ test('TV navigation, episode expansion and global search', async ({page}) => {
   expect(errors).toEqual([]);
 });
 
+test('shows open at the season where the viewer left off', async ({page,request}) => {
+  const watched = (rating_key, value, all_episodes = false) => request.post('/api/watched',{data:{rating_key,watched:value,all_episodes}});
+  await page.goto('/tv/s1');
+  await expect(page.locator('[data-season-id="s1-2"]')).toHaveClass(/active/);
+  await expect(page.locator('[data-episode-id="s1-2-5"] .badge.next')).toBeVisible();
+
+  // Finished season 1 except one skipped episode, and partway through season 2.
+  expect((await watched('s3',true,true)).ok()).toBeTruthy();
+  expect((await watched('s3-1-3',false)).ok()).toBeTruthy();
+  for (const n of [7,8,9,10]) expect((await watched(`s3-2-${n}`,false)).ok()).toBeTruthy();
+  await page.locator('[data-show-id="s3"]').click();
+  await expect(page).toHaveURL(/\/tv\/s3\/season\/s3-2$/);
+  await expect(page.locator('.badge.next')).toHaveCount(1);
+  await expect(page.locator('[data-episode-id="s3-2-7"] .badge.next')).toBeVisible();
+  await expect(page.locator('[data-show-id="s3"]')).toContainText('Continue watching');
+
+  await page.goto('/tv/s3/season/s3-1');
+  await expect(page.locator('[data-season-id="s3-1"]')).toHaveClass(/active/);
+  await expect(page.locator('.badge.next')).toHaveCount(0);
+
+  expect((await watched('s3',false,true)).ok()).toBeTruthy();
+  await page.goto('/tv/s3');
+  await expect(page.locator('[data-season-id="s3-1"]')).toHaveClass(/active/);
+  await expect(page.locator('[data-episode-id="s3-1-1"] .badge.next')).toBeVisible();
+});
+
 test('settings, watched toggle and confirmed deletion work through the UI', async ({page,request}) => {
   await page.goto('/settings');
   await page.locator('#plex-token').fill('fixture-token');

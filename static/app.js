@@ -362,6 +362,10 @@ async function selectSeason(seasonId, rerender = true) {
   }
 }
 
+function isFullyWatched(item) {
+  return Boolean(item && item.total_episodes > 0 && item.watched_count >= item.total_episodes);
+}
+
 function seasonCacheKey(showId, seasonId) {
   return `${showId}:${seasonId}`;
 }
@@ -1189,6 +1193,9 @@ function renderTV() {
   }
 
   const currentSeason = state.seasons.find((s) => s.id === state.selectedSeasonId);
+  const currentShow = state.shows.find((s) => s.id === state.selectedShowId);
+  const seriesWatched = isFullyWatched(currentShow);
+  const seasonWatched = isFullyWatched(currentSeason);
 
   content.innerHTML = `
     <div class="tv-layout">
@@ -1232,6 +1239,11 @@ function renderTV() {
                 <i data-lucide="ellipsis-vertical"></i>
               </button>
               <div class="overflow-menu-dropdown">
+                ${currentShow ? `
+                <button class="overflow-menu-item" data-toggle-watched data-all-episodes data-rating-key="${escapeHtml(state.selectedShowId)}" data-mark-watched="${seriesWatched ? "false" : "true"}">
+                  <i data-lucide="${seriesWatched ? "eye-off" : "eye"}"></i>
+                  ${seriesWatched ? "Mark Series Unwatched" : "Mark Series Watched"}
+                </button>` : ""}
                 <button class="overflow-menu-item danger" data-delete-media data-media-type="show" data-rating-key="${escapeHtml(state.selectedShowId)}" data-media-title="${escapeHtml(state.selectedShowTitle || "")}">
                   <i data-lucide="trash-2"></i>
                   Delete Show
@@ -1255,8 +1267,15 @@ function renderTV() {
         </div>
 
         <div>
-          <div class="section-label">
-            Episodes${currentSeason ? ` · Season ${currentSeason.season_number}` : ""}
+          <div class="episodes-header">
+            <div class="section-label">
+              Episodes${currentSeason ? ` · Season ${currentSeason.season_number}` : ""}
+            </div>
+            ${currentSeason && currentSeason.total_episodes > 0 ? `
+            <button class="season-watched-toggle" data-toggle-watched data-all-episodes data-rating-key="${escapeHtml(currentSeason.id)}" data-mark-watched="${seasonWatched ? "false" : "true"}">
+              <i data-lucide="${seasonWatched ? "eye-off" : "eye"}"></i>
+              ${seasonWatched ? "Mark Season Unwatched" : "Mark Season Watched"}
+            </button>` : ""}
           </div>
           <div class="episode-list">
             ${state.episodes
@@ -1327,7 +1346,7 @@ function renderTV() {
   wireEpisodePlayButtons(content);
   wireOverflowMenus(content, {
     onUpdate: async () => {
-      await selectSeason(state.selectedSeasonId);
+      await loadTVShows(state.selectedShowId, state.selectedSeasonId);
       renderTV();
       drawIcons();
     },
@@ -1665,6 +1684,29 @@ function wireOverflowMenus(container, handlers = {}) {
   const onUpdate = typeof handlers === "function" ? handlers : handlers.onUpdate;
   const onDelete = typeof handlers === "function" ? null : handlers.onDelete;
 
+  container.querySelectorAll("[data-toggle-watched]").forEach((item) => {
+    item.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      item.closest(".overflow-menu-dropdown")?.classList.remove("open");
+      if (item.disabled) return;
+      item.disabled = true;
+      try {
+        await postJSON("/api/watched", {
+          rating_key: item.getAttribute("data-rating-key"),
+          watched: item.getAttribute("data-mark-watched") === "true",
+          all_episodes: item.hasAttribute("data-all-episodes"),
+        });
+        state.searchEpisodesLoaded = false;
+        state.seasonEpisodeCache = {};
+        if (onUpdate) await onUpdate();
+      } catch (err) {
+        notify(err.message);
+      } finally {
+        item.disabled = false;
+      }
+    });
+  });
+
   container.querySelectorAll(".overflow-menu").forEach((menu) => {
     const trigger = menu.querySelector(".overflow-menu-trigger");
     const dropdown = menu.querySelector(".overflow-menu-dropdown");
@@ -1677,23 +1719,6 @@ function wireOverflowMenus(container, handlers = {}) {
         if (d !== dropdown) d.classList.remove("open");
       });
       dropdown.classList.toggle("open");
-    });
-
-    menu.querySelectorAll("[data-toggle-watched]").forEach((item) => {
-      item.addEventListener("click", async (e) => {
-        e.stopPropagation();
-        const ratingKey = item.getAttribute("data-rating-key");
-        const markWatched = item.getAttribute("data-mark-watched") === "true";
-        dropdown.classList.remove("open");
-        try {
-          await postJSON("/api/watched", { rating_key: ratingKey, watched: markWatched });
-          state.searchEpisodesLoaded = false;
-          state.seasonEpisodeCache = {};
-          if (onUpdate) await onUpdate();
-        } catch (err) {
-          notify(err.message);
-        }
-      });
     });
 
     menu.querySelectorAll("[data-delete-media]").forEach((item) => {

@@ -200,7 +200,11 @@ svg { vertical-align: middle; flex-shrink: 0; }
 .season-tabs { display: flex; flex-wrap: wrap; gap: 25px; border-bottom: 1px solid var(--line); margin: 28px 0; }
 .season-tab { padding: 0 0 13px; color: var(--dim); border-bottom: 2px solid transparent; font: 12px var(--mono); }
 .season-tab.active { color: var(--fg); border-color: var(--amber); }
-.tv-right > div > .section-label { font: 11px var(--mono); color: var(--dim); letter-spacing: .15em; text-transform: uppercase; margin-bottom: 22px; }
+.episodes-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 16px; margin-bottom: 22px; }
+.episodes-header .section-label { font: 11px var(--mono); color: var(--dim); letter-spacing: .15em; text-transform: uppercase; white-space: nowrap; }
+.season-watched-toggle { display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0; padding: 6px 12px; border: 1px solid #ffffff1f; border-radius: 99px; color: var(--muted); font: 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+.season-watched-toggle svg { width: 13px; height: 13px; }
+.season-watched-toggle:hover:not(:disabled) { color: var(--fg); border-color: #ffffff40; background: #ffffff0a; }
 .episode-list { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 30px 22px; }
 .episode-item-wrapper { min-width: 0; }
 .episode-still { position: relative; aspect-ratio: 16/9; border-radius: 6px; overflow: hidden; background: radial-gradient(ellipse at 65% 20%,hsl(var(--hue,195) 25% 23%),#141513); }
@@ -353,6 +357,7 @@ svg { vertical-align: middle; flex-shrink: 0; }
   .episode-summary { font-size: 12px; }
   .episode-item .mono { display: none; }
   .overflow-menu-trigger { width: 24px; height: 24px; padding: 2px; }
+  .season-watched-toggle { padding: 5px 10px; letter-spacing: .04em; }
   .search-section-title { font-size: 32px; }
   .episode-search-actions .badge { display: none; }
 }
